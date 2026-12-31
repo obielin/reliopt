@@ -20,7 +20,7 @@ Compiler
 Pareto frontier (non-dominated candidates satisfying all strict contracts)
         │
         ▼
-CompileResult → .select(profile) / .evidence_card(id) / .render_table()
+CompileResult → .select(profile) / .evidence_card(id) / .render_table() / .to_json() / .to_csv()
 ```
 
 Attribution (component ablation) is a separate module, not yet wired into

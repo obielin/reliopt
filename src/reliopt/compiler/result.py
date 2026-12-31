@@ -9,6 +9,10 @@ framework silently choosing for them.
 
 from __future__ import annotations
 
+import csv
+import io
+import json
+from copy import deepcopy
 from dataclasses import asdict, dataclass, field
 from typing import Any, Literal
 
@@ -123,6 +127,58 @@ class CompileResult:
             attribution_skipped_reason=candidate.attribution_skipped_reason or "",
             failure_clusters=dict(candidate.failure_clusters),
         )
+
+    def to_json(self) -> list[dict[str, Any]]:
+        """Return one record per candidate, including dominated and rejected ones.
+
+        Config values should be JSON-serializable. Scores keep their full precision.
+        """
+        frontier_ids = {c.id for c in self.pareto_frontier()}
+        return [
+            {
+                "candidate_id": c.id,
+                "pareto_optimal": c.id in frontier_ids,
+                "config": deepcopy(c.config),
+                "objectives": {s.objective_name: s.value for s in c.objective_scores},
+                "contracts": {
+                    cr.contract_name: {
+                        "satisfied": cr.satisfied,
+                        "observed_value": cr.observed_value,
+                    }
+                    for cr in c.contract_results
+                },
+            }
+            for c in self.candidates
+        ]
+
+    def to_csv(self) -> str:
+        """Flatten the records into CSV, leaving missing measurements blank."""
+        rows = []
+        for record in self.to_json():
+            row = {
+                "candidate_id": record["candidate_id"],
+                "pareto_optimal": record["pareto_optimal"],
+            }
+            for name, value in record["config"].items():
+                if isinstance(value, (dict, list, tuple)):
+                    value = json.dumps(value, ensure_ascii=False)
+                row[f"config.{name}"] = value
+            for name, score in record["objectives"].items():
+                row[f"objectives.{name}"] = score
+            for name, result in record["contracts"].items():
+                for key, value in result.items():
+                    row[f"contracts.{name}.{key}"] = value
+            rows.append(row)
+
+        # Config keys can vary across candidates. Keep columns in first-seen order.
+        columns = list(dict.fromkeys(key for row in rows for key in row))
+        output = io.StringIO(newline="")
+        writer = csv.DictWriter(
+            output, fieldnames=columns or ["candidate_id", "pareto_optimal"]
+        )
+        writer.writeheader()
+        writer.writerows(rows)
+        return output.getvalue()
 
     def render_table(self) -> str:
         frontier_ids = {c.id for c in self.pareto_frontier()}
