@@ -80,6 +80,25 @@ print(result.evidence_card(best.id).render())
 
 See `examples/rag_demo.py` for a runnable end-to-end walkthrough.
 
+### Export candidate results
+
+`result.to_json()` returns a list of dictionaries, one per candidate in evaluation
+order. Each includes `candidate_id`, `config`, `objectives`, `contracts`, and
+`pareto_optimal`. Use JSON-serializable configuration values.
+
+```python
+import json
+
+with open("results.json", "w", encoding="utf-8") as file:
+    json.dump(result.to_json(), file, indent=2)
+with open("results.csv", "w", encoding="utf-8", newline="") as file:
+    file.write(result.to_csv())
+```
+
+The CSV has columns such as `config.top_k`, `objectives.accuracy`,
+`contracts.groundedness.satisfied`, and `contracts.groundedness.observed_value`.
+Missing measurements leave an empty cell. Nested config values use JSON in one cell.
+
 ## Example output
 
 Output of `python examples/rag_demo.py`, run against the fake, deterministic RAG program
